@@ -34,10 +34,30 @@ bool isValidBishopMove(Move move);
 bool isValidQueenMove(Move move);
 bool isValidKingMove(Move move);
 bool belongsToPlayer(char piece, char player);
+bool isSquareAttacked(int row, int col, char player);
+bool isKingInCheck(char player);
+void announceCheck(char player);
+bool isLegalMove(Move move);
+void makeMove(Move move);
 int main(){
     initializeBoard();
     displayBoard();
-    getPlayerInput();
+    while(true){
+        string input = getPlayerInput();
+        Move move = parseMove(input);
+        if(!move.valid){
+            cout<<"Invalid input format. Please enter a move in the format 'e2 e4'."<<endl;
+            continue;
+        }
+        if(!isLegalMove(move)){
+            cout<<"Illegal move. Please try again."<<endl;
+            continue;
+        }
+        makeMove(move);
+        switchTurn(); 
+        announceCheck(currentPlayer);
+        displayBoard();
+    }
     return 0;
 }
 void clearBoard(){
@@ -85,6 +105,16 @@ void displayBoard(){
         }
         cout<<endl;
         cout<<"---------------------------------------------"<<endl;
+    }
+    cout << endl;
+
+    if(currentPlayer == 'W')
+    {
+        cout << "Side to move: White" << endl;
+    }
+    else
+    {
+        cout << "Side to move: Black" << endl;
     }
 }
 bool isInsideBoard(int row, int col){
@@ -329,4 +359,162 @@ bool belongsToPlayer(char piece, char player)
     }
 
     return false;
+}
+bool isSquareAttacked(int row, int col, char player)
+{
+    for(int i = 0; i < SIZE; i++)
+    {
+        for(int j = 0; j < SIZE; j++)
+        {
+            char piece = board[i][j];
+            if(piece == ' ' || !belongsToPlayer(piece, player))
+            {
+                continue;
+            }
+            int rowDifference = abs(row - i);
+            int colDifference = abs(col - j);
+            if (toupper(piece) == 'P'){
+                int direction;
+                if(player == 'W'){
+                    direction = -1;
+                }else{
+                    direction = 1;
+                }
+                if(row == i + direction && colDifference == 1){
+                    return true;
+                }
+            }
+            else if(toupper(piece) == 'N'){
+                if((rowDifference == 2 && colDifference == 1) || (rowDifference == 1 && colDifference == 2)){
+                    return true;
+                }
+            }
+            else if(toupper(piece) == 'B'){
+                if(rowDifference == colDifference && isPathClear({i, j, row, col, true})){
+                    return true;
+                }
+            }
+            else if(toupper(piece) == 'R'){
+                if((row == i || col == j) && isPathClear({i, j, row, col, true})){
+                    return true;
+                }
+            }
+            else if(toupper(piece) == 'Q'){
+                if(((row == i || col == j) || (rowDifference == colDifference)) && isPathClear({i, j, row, col, true})){
+                    return true;
+                }
+            }
+            else if(toupper(piece) == 'K'){
+                if(rowDifference <= 1 && colDifference <= 1 && (rowDifference != 0|| colDifference != 0)){
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+bool isKingInCheck(char player)
+{
+    int kingRow = -1;
+    int kingCol = -1;
+    char king;
+    if(player == 'W')
+    {
+        king = 'K';
+    }
+    else
+    {
+        king = 'k';
+    }
+    for(int i = 0; i < SIZE; i++)
+    {
+        for(int j = 0; j < SIZE; j++){
+            if(board[i][j] == king)
+            {
+                kingRow = i;
+                kingCol = j;
+                break;
+            }
+        }
+        if(kingRow != -1)
+        {
+            break;
+        }
+    }
+    if(kingRow == -1)
+    {
+        return false;
+    }
+    char opponent = (player == 'W') ? 'B' : 'W';
+    return isSquareAttacked(kingRow, kingCol, opponent);
+}
+
+bool isLegalMove(Move move){
+    if(!isValidMove(move)){
+        return false;
+    }
+    if(toupper(board[move.toRow][move.toCol]) == 'K')
+    {
+        return false;
+    }
+    int fromRow = move.fromRow;
+    int fromCol = move.fromCol;
+    int toRow = move.toRow;
+    int toCol = move.toCol;
+    char piece = board[fromRow][fromCol];
+    char capturedPiece = board[toRow][toCol];
+    bool validMovement = false;
+    switch(toupper(piece)){
+        case 'P':
+            validMovement = isValidPawnMove(move);
+            break;
+        case 'N':
+            validMovement = isValidKnightMove(move);
+            break;
+        case 'B':
+            validMovement = isValidBishopMove(move);
+            break;
+        case 'R':
+            validMovement = isValidRookMove(move);
+            break;
+        case 'Q':
+            validMovement = isValidQueenMove(move);
+            break;
+        case 'K':
+            validMovement = isValidKingMove(move);
+            break;    
+    }
+    if(!validMovement){
+        return false;
+    }
+    board[toRow][toCol] = piece;
+    board[fromRow][fromCol] = ' ';
+    bool kingInCheck = isKingInCheck(currentPlayer);
+    board[fromRow][fromCol] = piece;
+    board[toRow][toCol] = capturedPiece;
+    if(kingInCheck){
+        return false;
+    }
+    return true;
+}
+void announceCheck(char player)
+{
+    if(isKingInCheck(player))
+    {
+        cout << "CHECK! ";
+
+        if(player == 'W')
+        {
+            cout << "White's king is under attack!" << endl;
+        }
+        else
+        {
+            cout << "Black's king is under attack!" << endl;
+        }
+    }
+}
+void makeMove(Move move){
+    char piece = board[move.fromRow][move.fromCol];
+    board[move.toRow][move.toCol] = piece;
+    board[move.fromRow][move.fromCol] = ' ';
 }
